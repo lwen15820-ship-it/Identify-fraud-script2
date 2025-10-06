@@ -1,0 +1,167 @@
+--// R6 Wave Emote Modern Menu (Draggable + Smooth)
+--// For dev-approved testing (Identity Fraud)
+
+local waveID = 128777973 -- classic R6 wave animation
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local player = Players.LocalPlayer
+
+if CoreGui:FindFirstChild("ModernWaveMenu") then
+    CoreGui.ModernWaveMenu:Destroy()
+end
+
+-- Create ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "ModernWaveMenu"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+-- Utility: create UI corner + shadow
+local function style(obj)
+    local corner = Instance.new("UICorner", obj)
+    corner.CornerRadius = UDim.new(0, 10)
+    local stroke = Instance.new("UIStroke", obj)
+    stroke.Thickness = 1
+    stroke.Color = Color3.fromRGB(80,80,80)
+end
+
+-- Smooth drag function
+local function makeDraggable(frame)
+    local dragging = false
+    local dragInput, dragStart, startPos
+
+    local function update(input)
+        local delta = input.Position - dragStart
+        local goalPos = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+                                  startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        TweenService:Create(frame, TweenInfo.new(0.12, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {Position = goalPos}):Play()
+    end
+
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            dragInput = input
+        end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        if dragging and dragInput then
+            update(dragInput)
+        end
+    end)
+end
+
+-- Animator fetch
+local function getAnimator()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hum = char:WaitForChild("Humanoid")
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if not animator then
+        animator = Instance.new("Animator", hum)
+    end
+    return animator
+end
+
+-- Animation function
+local currentAnim
+local function playWave()
+    local animator = getAnimator()
+    if currentAnim and currentAnim.IsPlaying then currentAnim:Stop() end
+    local anim = Instance.new("Animation")
+    anim.AnimationId = "rbxassetid://" .. waveID
+    currentAnim = animator:LoadAnimation(anim)
+    currentAnim.Priority = Enum.AnimationPriority.Action
+    currentAnim:Play()
+end
+
+-- Toggle button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleBtn"
+toggleBtn.Size = UDim2.new(0, 60, 0, 60)
+toggleBtn.Position = UDim2.new(0.1, 0, 0.2, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Text = "≡"
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextScaled = true
+toggleBtn.Parent = gui
+style(toggleBtn)
+makeDraggable(toggleBtn)
+
+-- Main frame
+local frame = Instance.new("Frame")
+frame.Name = "MainMenu"
+frame.Size = UDim2.new(0, 220, 0, 120)
+frame.Position = UDim2.new(0, 80, 0.2, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BackgroundTransparency = 0.05
+frame.Visible = false
+frame.Parent = gui
+style(frame)
+makeDraggable(frame)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "R6 Wave Menu"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+title.Parent = frame
+
+local waveBtn = Instance.new("TextButton")
+waveBtn.Size = UDim2.new(1, -40, 0, 35)
+waveBtn.Position = UDim2.new(0, 20, 0, 45)
+waveBtn.BackgroundColor3 = Color3.fromRGB(45,45,45)
+waveBtn.TextColor3 = Color3.new(1,1,1)
+waveBtn.Text = "Play Wave Emote"
+waveBtn.Font = Enum.Font.GothamSemibold
+waveBtn.TextScaled = true
+waveBtn.Parent = frame
+style(waveBtn)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 25, 0, 25)
+closeBtn.Position = UDim2.new(1, -30, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(100, 40, 40)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextScaled = true
+closeBtn.Parent = frame
+style(closeBtn)
+
+-- tween open/close
+local openTween = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+local closeTween = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+
+local function toggleMenu(state)
+    if state then
+        frame.Visible = true
+        frame.BackgroundTransparency = 1
+        TweenService:Create(frame, openTween, {BackgroundTransparency = 0.05}):Play()
+    else
+        local t = TweenService:Create(frame, closeTween, {BackgroundTransparency = 1})
+        t:Play()
+        t.Completed:Connect(function() frame.Visible = false end)
+    end
+end
+
+waveBtn.MouseButton1Click:Connect(playWave)
+closeBtn.MouseButton1Click:Connect(function() toggleMenu(false) end)
+toggleBtn.MouseButton1Click:Connect(function() toggleMenu(not frame.Visible) end)
